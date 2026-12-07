@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AquaControl – webové rozhranie pre inteligentné akvárium (ESP8266)">
+  <meta name="theme-color" content="#0b2a33">
+  <title>AquaControl – inteligentné akvárium</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+
+    <!-- ===== Hlavička ===== -->
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-logo" viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M6 24c6-9 14-13 22-13 6 0 11 3 14 7l4-3v18l-4-3c-3 4-8 7-14 7-8 0-16-4-22-13z"/>
+          <circle cx="32" cy="21" r="2.2" class="eye"/>
+        </svg>
+        <div>
+          <h1>AquaControl</h1>
+          <p class="subtitle">Inteligentné akvárium · <span id="device-id">aqua-01</span></p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="connection-badge" class="badge badge-online" role="status">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="connection-text">Online</span>
+        </span>
+        <label class="inline-switch">
+          <input type="checkbox" id="offline-toggle">
+          <span>Simulovať výpadok</span>
+        </label>
+      </div>
+    </header>
+
+    <!-- ===== Upozornenia ===== -->
+    <section id="alerts" class="alerts" aria-live="polite" hidden></section>
+
+    <main class="layout">
+
+      <!-- ===== Senzory ===== -->
+      <section class="panel sensors" aria-labelledby="sensors-title">
+        <h2 id="sensors-title">Merané veličiny</h2>
+
+        <div class="cards">
+          <article class="card" id="card-temperature">
+            <header class="card-head">
+              <span class="card-label">Teplota vody</span>
+              <span id="temp-status" class="chip chip-ok">OK</span>
+            </header>
+            <p class="reading"><span id="temp-value">--</span><span class="unit">°C</span></p>
+            <div class="gauge" aria-hidden="true">
+              <div class="gauge-zone" id="temp-zone"></div>
+              <div class="gauge-marker target" id="temp-target-marker" title="Cieľová teplota"></div>
+              <div class="gauge-marker" id="temp-marker"></div>
+            </div>
+            <p class="card-note">Cieľ: <strong id="temp-target-text">--</strong> °C · <span id="heater-note">ohrev vypnutý</span></p>
+          </article>
+
+          <article class="card" id="card-ph">
+            <header class="card-head">
+              <span class="card-label">Kyslosť (pH)</span>
+              <span id="ph-status" class="chip chip-ok">OK</span>
+            </header>
+            <p class="reading"><span id="ph-value">--</span><span class="unit">pH</span></p>
+            <div class="gauge" aria-hidden="true">
+              <div class="gauge-zone" id="ph-zone"></div>
+              <div class="gauge-marker" id="ph-marker"></div>
+            </div>
+            <p class="card-note">Ideálne pH: 6,5 – 7,8</p>
+          </article>
+
+          <article class="card" id="card-level">
+            <header class="card-head">
+              <span class="card-label">Hladina vody</span>
+              <span id="level-status" class="chip chip-ok">OK</span>
+            </header>
+            <p class="reading"><span id="level-value">--</span><span class="unit">%</span></p>
+            <div class="bar" aria-hidden="true"><div class="bar-fill" id="level-fill"></div></div>
+            <p class="card-note">Odparovanie: cca 0,1 % za krok</p>
+          </article>
+        </div>
+
+        <!-- Graf teploty -->
+        <div class="chart-box">
+          <div class="chart-head">
+            <h3>Vývoj teploty</h3>
+            <span class="legend"><i class="legend-line"></i> teplota <i class="legend-dash"></i> cieľ</span>
+          </div>
+          <div class="chart-wrap">
+            <svg id="chart" class="chart" viewBox="0 0 600 200" preserveAspectRatio="none"
+                 role="img" aria-label="Graf vývoja teploty vody"></svg>
+            <span class="axis axis-top">31 °C</span>
+            <span class="axis axis-bottom">19 °C</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Ovládanie ===== -->
+      <section class="panel controls" aria-labelledby="controls-title">
+        <h2 id="controls-title">Ovládanie</h2>
+
+        <ul class="switch-list">
+          <li class="switch-row">
+            <div class="switch-info">
+              <span class="switch-name">Ohrev</span>
+              <span class="switch-state" id="heater-state">Vypnuté</span>
+            </div>
+            <button type="button" class="switch" role="switch" aria-checked="false"
+                    aria-label="Ohrev" data-switch="heater"><span class="knob"></span></button>
+          </li>
+          <li class="switch-row">
+            <div class="switch-info">
+              <span class="switch-name">Filter</span>
+              <span class="switch-state" id="filter-state">Zapnuté</span>
+            </div>
+            <button type="button" class="switch" role="switch" aria-checked="true"
+                    aria-label="Filter" data-switch="filter"><span class="knob"></span></button>
+          </li>
+          <li class="switch-row">
+            <div class="switch-info">
+              <span class="switch-name">Osvetlenie</span>
+              <span class="switch-state" id="light-state">Zapnuté</span>
+            </div>
+            <button type="button" class="switch" role="switch" aria-checked="true"
+                    aria-label="Osvetlenie" data-switch="light"><span class="knob"></span></button>
+          </li>
+        </ul>
+
+        <div class="field">
+          <label for="target-input">Cieľová teplota</label>
+          <div class="range-row">
+            <input type="range" id="target-range" min="20" max="30" step="0.5" value="25"
+                   aria-label="Cieľová teplota – posuvník">
+            <div class="number-box">
+              <input type="text" id="target-input" inputmode="decimal" autocomplete="off"
+                     aria-describedby="target-error" value="25">
+              <span>°C</span>
+            </div>
+          </div>
+          <p class="hint">Rozsah 20 – 30 °C</p>
+          <p class="error" id="target-error" role="alert"></p>
+        </div>
+
+        <div class="field">
+          <label for="brightness-input">Jas osvetlenia</label>
+          <div class="range-row">
+            <input type="range" id="brightness-range" min="0" max="100" step="1" value="60"
+                   aria-label="Jas osvetlenia – posuvník">
+            <div class="number-box">
+              <input type="text" id="brightness-input" inputmode="decimal" autocomplete="off"
+                     aria-describedby="brightness-error" value="60">
+              <span>%</span>
+            </div>
+          </div>
+          <p class="hint">Rozsah 0 – 100 %</p>
+          <p class="error" id="brightness-error" role="alert"></p>
+        </div>
+
+        <button type="button" class="btn" id="refill-btn">Doplniť vodu</button>
+      </section>
+
+      <!-- ===== JSON stav ===== -->
+      <section class="panel json-panel" aria-labelledby="json-title">
+        <div class="json-head">
+          <h2 id="json-title">Stav zariadenia (JSON)</h2>
+          <span class="meta">krok <strong id="tick-count">0</strong> · <span id="last-update">--:--:--</span></span>
+        </div>
+        <pre id="json-output" class="json-output" tabindex="0">{}</pre>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>AquaControl · simulácia zariadenia ESP8266</span>
+      <span>Autor: Oleksii Kurinnyi · TUKE</span>
+    </footer>
+  </div>
+
+  <!-- Oznámenia (chyby, informácie) -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Programová logika: najprv model zariadenia, potom graf, nakoniec rozhranie -->
+  <script src="device.js"></script>
+  <script src="chart.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
