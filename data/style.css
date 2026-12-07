@@ -156,6 +156,7 @@ h3 { font-size: .95rem; font-weight: 600; }
     "sensors controls"
     "json    json";
   gap: var(--gap);
+  align-items: start;
 }
 .sensors   { grid-area: sensors; }
 .controls  { grid-area: controls; }
@@ -267,6 +268,11 @@ h3 { font-size: .95rem; font-weight: 600; }
 .legend i { display: inline-block; width: 18px; height: 0; }
 .legend-line { border-top: 3px solid var(--accent); }
 .legend-dash { border-top: 2px dashed var(--warn); margin-left: 8px; }
+
+.chart-wrap { position: relative; }
+.axis { position: absolute; left: 10px; font-size: .7rem; color: var(--muted); pointer-events: none; }
+.axis-top { top: 8px; }
+.axis-bottom { bottom: 8px; }
 
 .chart {
   display: block;
