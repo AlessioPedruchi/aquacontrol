@@ -108,7 +108,123 @@
       this.state.online = Boolean(online);
       return { ok: true };
     }
+
+    // ---------------------------------------------------------------
+    //  Ovládanie zariadenia (všetky metódy vracajú {ok, ...})
+    // ---------------------------------------------------------------
+
+    /** Zapne / vypne spínač (heater, filter, light). */
+    setSwitch(name, on) {
+      if (!this.state.online) return fail(MESSAGES.offline);
+      if (SWITCHES.indexOf(name) === -1) {
+        return fail('Neznáme zariadenie: ' + String(name) + '.');
+      }
+      if (typeof on !== 'boolean') {
+        return fail('Stav zariadenia musí byť true alebo false.');
+      }
+      this.state.actuators[name].on = on;
+      if (name === 'heater' && !on) this.state.actuators.heater.heating = false;
+      this.touch();
+      return { ok: true, state: this.getState() };
+    }
+
+    /** Prepne spínač na opačný stav. */
+    toggle(name) {
+      if (SWITCHES.indexOf(name) === -1) {
+        return fail('Neznáme zariadenie: ' + String(name) + '.');
+      }
+      return this.setSwitch(name, !this.state.actuators[name].on);
+    }
+
+    /** Nastaví cieľovú teplotu vody (20 – 30 °C). */
+    setTargetTemp(value) {
+      return this.setNumber('targetTemp', value, 'Cieľová teplota');
+    }
+
+    /** Nastaví jas osvetlenia (0 – 100 %). */
+    setBrightness(value) {
+      return this.setNumber('brightness', value, 'Jas osvetlenia');
+    }
+
+    /** Spoločná logika pre číselné nastavenia s kontrolou rozsahu. */
+    setNumber(key, value, label) {
+      if (!this.state.online) return fail(MESSAGES.offline);
+      const parsed = parseNumber(value, LIMITS[key], label);
+      if (!parsed.ok) return parsed;
+      this.state.settings[key] = parsed.value;
+      this.touch();
+      return { ok: true, value: parsed.value, state: this.getState() };
+    }
+
+    /**
+     * Spracuje príkaz vo formáte JSON (objekt alebo text) – rovnako, ako ho
+     * neskôr prijme ESP8266 cez HTTP POST.
+     *
+     * Príklady:
+     *   {"command":"setSwitch","name":"heater","value":true}
+     *   {"command":"setTargetTemp","value":26.5}
+     *   {"command":"setBrightness","value":40}
+     */
+    applyCommand(input) {
+      let cmd = input;
+      if (typeof input === 'string') {
+        try {
+          cmd = JSON.parse(input);
+        } catch (e) {
+          return fail('Neplatný JSON.');
+        }
+      }
+      if (cmd === null || typeof cmd !== 'object' || Array.isArray(cmd)) {
+        return fail('Príkaz musí byť JSON objekt.');
+      }
+      switch (cmd.command) {
+        case 'setSwitch':     return this.setSwitch(cmd.name, cmd.value);
+        case 'setTargetTemp': return this.setTargetTemp(cmd.value);
+        case 'setBrightness': return this.setBrightness(cmd.value);
+        default:
+          return fail('Neznámy príkaz: ' + String(cmd.command) + '.');
+      }
+    }
+
+    /** Aktualizuje časovú pečiatku stavu. */
+    touch() {
+      this.state.timestamp = this.clock().toISOString();
+    }
   }
 
-  return { AquariumDevice, SWITCHES, LIMITS, MESSAGES, round, clamp };
+  /** Vytvorí objekt s chybou. */
+  function fail(error) {
+    return { ok: false, error: error };
+  }
+
+  /**
+   * Overí a prevedie vstup na číslo v povolenom rozsahu.
+   * Akceptuje číslo alebo text (aj s desatinnou čiarkou, napr. "26,5").
+   *
+   * @returns {{ok: true, value: number} | {ok: false, error: string}}
+   */
+  function parseNumber(value, limits, label) {
+    const name = label || 'Hodnota';
+    let n;
+    if (typeof value === 'number') {
+      n = value;
+    } else if (typeof value === 'string') {
+      const text = value.trim().replace(',', '.');
+      if (text === '') return fail(name + ' nesmie byť prázdna.');
+      if (!/^[+-]?\d+(\.\d+)?$/.test(text)) {
+        return fail(name + ' musí byť číslo.');
+      }
+      n = Number(text);
+    } else {
+      return fail(name + ' musí byť číslo.');
+    }
+    if (!Number.isFinite(n)) return fail(name + ' musí byť číslo.');
+    if (n < limits.min || n > limits.max) {
+      return fail(name + ' musí byť v rozsahu ' + limits.min + ' až ' +
+                  limits.max + ' ' + limits.unit + '.');
+    }
+    return { ok: true, value: n };
+  }
+
+  return { AquariumDevice, SWITCHES, LIMITS, MESSAGES, parseNumber, round, clamp };
 });
