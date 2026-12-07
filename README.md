@@ -1,6 +1,6 @@
 # AquaControl – IoT Web Dashboard
 
-[![CI](https://github.com/OWNER/aquacontrol/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/aquacontrol/actions/workflows/ci.yml)
+[![CI](https://github.com/AlessioPedruchi/aquacontrol/actions/workflows/ci.yml/badge.svg)](https://github.com/AlessioPedruchi/aquacontrol/actions/workflows/ci.yml)
 
 Webové rozhranie na monitorovanie a ovládanie **inteligentného akvária** postaveného na vývojovej doske **ESP8266**. Správanie zariadenia a hodnoty senzorov sú simulované softvérovo, preto nie je potrebná fyzická doska.
 
@@ -94,7 +94,7 @@ Kontrola: `git --version`, `make --version`, `node --version`.
 ## 6. Lokálne spustenie
 
 ```bash
-git clone https://github.com/OWNER/aquacontrol.git
+git clone https://github.com/AlessioPedruchi/aquacontrol.git
 cd aquacontrol
 make run
 ```
