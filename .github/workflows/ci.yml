@@ -1,0 +1,35 @@
+name: CI
+
+# Spustí sa pri každom push a pri každom pull requeste
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    name: Check, test and build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check source code
+        run: make check
+
+      - name: Run automated tests
+        run: make test
+
+      - name: Build project
+        run: make build
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aquacontrol-dist
+          path: dist/

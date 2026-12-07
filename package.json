@@ -1,0 +1,15 @@
+{
+  "name": "aquacontrol",
+  "version": "1.0.0",
+  "description": "IoT Web Dashboard – webové rozhranie pre inteligentné akvárium (ESP8266)",
+  "private": true,
+  "author": "Oleksii Kurinnyi <oleksii.kurinnyi@student.tuke.sk>",
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node scripts/serve.js data 8000",
+    "check": "node scripts/check.js",
+    "test": "node --test tests/*.test.js",
+    "build": "node scripts/build.js data dist"
+  }
+}
