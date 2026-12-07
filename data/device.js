@@ -27,6 +27,13 @@
     brightness: Object.freeze({ min: 0, max: 100, step: 1, unit: '%' })
   });
 
+  /** Hranice, pri ktorých zariadenie hlási upozornenie. */
+  const THRESHOLDS = Object.freeze({
+    tempLow: 23, tempHigh: 28,
+    phLow: 6.5, phHigh: 7.8,
+    levelLow: 40
+  });
+
   /** Chybové hlásenia (zobrazujú sa používateľovi). */
   const MESSAGES = Object.freeze({
     offline: 'Zariadenie je nedostupné.'
@@ -76,7 +83,8 @@
         settings: {
           targetTemp: 25,               // °C
           brightness: 60                // %
-        }
+        },
+        alerts: []                      // kódy aktívnych upozornení
       };
     }
 
@@ -190,6 +198,78 @@
     touch() {
       this.state.timestamp = this.clock().toISOString();
     }
+
+    // ---------------------------------------------------------------
+    //  Simulácia senzorov
+    // ---------------------------------------------------------------
+
+    /** Náhodný šum v intervale <-amplitude/2, +amplitude/2>. */
+    noise(amplitude) {
+      return (this.rng() - 0.5) * amplitude;
+    }
+
+    /**
+     * Jeden simulačný krok (volá sa pravidelne z časovača).
+     * Simulácia beží aj vtedy, keď je zariadenie z pohľadu klienta offline.
+     */
+    tick() {
+      const s = this.state;
+      const heater = s.actuators.heater;
+      const light = s.actuators.light;
+      const sensors = s.sensors;
+
+      // --- Ohrev: termostat s hysteréziou, aby relé neprepínalo stále dokola
+      if (heater.on) {
+        if (sensors.temperature <= s.settings.targetTemp - 0.3) heater.heating = true;
+        if (sensors.temperature >= s.settings.targetTemp + 0.1) heater.heating = false;
+      } else {
+        heater.heating = false;
+      }
+
+      // --- Teplota: ohrev + teplo od svetla - chladenie smerom k teplote miestnosti
+      const heatGain = heater.heating ? 0.35 : 0;
+      const lightGain = light.on ? (s.settings.brightness / 100) * 0.03 : 0;
+      const cooling = 0.04 * (sensors.temperature - this.ambientTemp);
+      sensors.temperature = round(
+        clamp(sensors.temperature + heatGain + lightGain - cooling + this.noise(0.06), 10, 40), 2);
+
+      // --- pH: filter ho stabilizuje na 7,2, bez filtra voda pomaly okysľuje
+      if (s.actuators.filter.on) {
+        sensors.ph += 0.08 * (7.2 - sensors.ph);
+      } else {
+        sensors.ph -= 0.025;
+      }
+      sensors.ph = round(clamp(sensors.ph + this.noise(0.02), 5.5, 8.5), 2);
+
+      // --- Hladina vody: pomalé odparovanie
+      sensors.level = round(clamp(sensors.level - 0.08 - this.rng() * 0.04, 0, 100), 2);
+
+      s.tick += 1;
+      this.updateAlerts();
+      this.touch();
+      return this.getState();
+    }
+
+    /** Prepočíta zoznam upozornení podľa aktuálnych hodnôt senzorov. */
+    updateAlerts() {
+      const v = this.state.sensors;
+      const alerts = [];
+      if (v.temperature < THRESHOLDS.tempLow) alerts.push('TEMP_LOW');
+      if (v.temperature > THRESHOLDS.tempHigh) alerts.push('TEMP_HIGH');
+      if (v.ph < THRESHOLDS.phLow) alerts.push('PH_LOW');
+      if (v.ph > THRESHOLDS.phHigh) alerts.push('PH_HIGH');
+      if (v.level < THRESHOLDS.levelLow) alerts.push('LEVEL_LOW');
+      this.state.alerts = alerts;
+    }
+
+    /** Doplnenie vody do nádrže. */
+    refill() {
+      if (!this.state.online) return fail(MESSAGES.offline);
+      this.state.sensors.level = 100;
+      this.updateAlerts();
+      this.touch();
+      return { ok: true, state: this.getState() };
+    }
   }
 
   /** Vytvorí objekt s chybou. */
@@ -226,5 +306,5 @@
     return { ok: true, value: n };
   }
 
-  return { AquariumDevice, SWITCHES, LIMITS, MESSAGES, parseNumber, round, clamp };
+  return { AquariumDevice, SWITCHES, LIMITS, THRESHOLDS, MESSAGES, parseNumber, round, clamp };
 });
